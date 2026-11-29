@@ -3,13 +3,25 @@ on:
   workflow_dispatch:
   pull_request:
 
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pip install pyyaml
-      - run: python3 summarize_ci.py . | tee audit.txt
-      - uses: actions/upload-artifact@v4
+      - run: python3 summarize_ci.py . 2>&1 | tee audit.txt
+      - name: Everything pinned? (fails until pinhelper has been applied)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 pinhelper.py --check
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: audit-report, path: audit.txt }
