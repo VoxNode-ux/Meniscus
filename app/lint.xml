@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- security / privacy: these must never regress -->
+    <issue id="AllowBackup" severity="fatal" />
+    <issue id="ExportedService" severity="fatal" />
+    <issue id="ExportedReceiver" severity="fatal" />
+    <issue id="ExportedContentProvider" severity="fatal" />
+    <issue id="SetJavaScriptEnabled" severity="fatal" />
+    <issue id="TrustAllX509TrustManager" severity="fatal" />
+    <issue id="UsesCleartextTraffic" severity="fatal" />
+    <issue id="HardcodedDebugMode" severity="fatal" />
+    <issue id="MissingPermission" severity="fatal" />
+    <issue id="ProtectedPermissions" severity="fatal" />
+    <issue id="WrongConstant" severity="fatal" />
+    <issue id="NewApi" severity="fatal" />
+    <issue id="InlinedApi" severity="error" />
+    <issue id="StopShip" severity="fatal" />
+    <!-- the whitelist picker must list every launcher app; this is the documented, only use -->
+    <issue id="QueryAllPackagesPermission" severity="ignore" />
+    <!-- overlay + accessibility are the product -->
+    <issue id="AccessibilityPolicy" severity="ignore" />
+    <issue id="UnusedResources" severity="warning" />
+    <issue id="ObsoleteSdkInt" severity="warning" />
+</lint>
