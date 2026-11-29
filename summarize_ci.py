@@ -5,6 +5,7 @@ summarize_ci.py - summarize GitHub Actions ymls and audit a Gradle/Android repo.
   1. Summary of every .github/workflows/*.yml (triggers, jobs, steps, secrets)
   2. Zero-dependency check (gradle deps, main-source imports, manifest permissions)
   3. Build-compatibility check (AGP version vs the Gradle version pinned in CI + wrapper)
+  4. Workflow/repo hardening (permissions, pipefail, secrets, .gitignore, dependabot)
 
 Usage:  python3 summarize_ci.py [repo_root]        (needs PyYAML: pip install pyyaml)
 Exit code: 0 = no problems, 1 = at least one FAIL.
@@ -20,7 +21,7 @@ FAILS: list[str] = []
 WARNS: list[str] = []
 
 # Minimum Gradle per AGP minor, from developer.android.com release notes. Extend as needed.
-AGP_MIN_GRADLE = {"9.0": "9.1.0", "9.1": "9.3.1", "9.2": "9.4.1", "9.3": "9.5.0", "9.5": "9.6.0"}
+AGP_MIN_GRADLE = {"9.0": "9.1.0", "9.1": "9.3.1", "9.2": "9.4.1", "9.3": "9.5.0", "9.5": "9.6.0", "9.6": "9.7.1"}
 
 
 def vkey(v: str):
@@ -132,6 +133,8 @@ def check_compat(ci_gradle: dict):
     need = AGP_MIN_GRADLE.get(minor)
     print(f"  AGP version      : {agp}")
     print(f"  AGP needs Gradle : >= {need or 'unknown (not in table)'}")
+    if not need:
+        warn(f"AGP {minor} is not in AGP_MIN_GRADLE: Gradle compatibility NOT verified, check developer.android.com/build/releases/about-agp")
 
     pinned = dict(ci_gradle)
     wp = ROOT / "gradle/wrapper/gradle-wrapper.properties"
@@ -153,10 +156,48 @@ def check_compat(ci_gradle: dict):
              "the emulator workflow (connectedDebugAndroidTest) may be rejected - verify against the real log")
 
 
+# ------------------------------------------------------------------ 4. workflow / repo hardening
+def audit_hardening():
+    head("4. WORKFLOW + REPO HARDENING")
+    wf_dir = ROOT / ".github" / "workflows"
+    for f in sorted(wf_dir.glob("*.y*ml")):
+        text = f.read_text()
+        doc = yaml.safe_load(text)
+        n = f.name
+        if "permissions" not in doc:
+            fail(f"{n}: no top-level `permissions:` (token defaults can be write) -> add `permissions: contents: read`")
+        else:
+            ok(f"{n}: permissions declared")
+        shell = ((doc.get("defaults") or {}).get("run") or {}).get("shell")
+        pipes = re.search(r"\|\s*tee\b", text)
+        if pipes and shell != "bash":
+            fail(f"{n}: uses `| tee` without `defaults.run.shell: bash` (no pipefail): a failing command is hidden and the check passes")
+        # secrets pasted straight into a run: script (shell-visible / injectable)
+        for job in doc.get("jobs", {}).values():
+            for st in job.get("steps", []):
+                if "${{ secrets." in st.get("run", ""):
+                    fail(f"{n}: secret interpolated directly in a `run:` script; pass it through `env:` instead")
+    movable = sorted({f"{a}@{b}" for f in wf_dir.glob("*.y*ml")
+                      for a, b in re.findall(r"uses:\s*([\w./-]+)@(\S+)", f.read_text())
+                      if not re.fullmatch(r"[0-9a-f]{40}", b)})
+    warn(f"{len(movable)} actions use movable tags instead of commit SHAs ({', '.join(movable)}): run the Pin helper workflow / pinhelper.py") if movable else ok("every action is pinned to a commit SHA")
+    ok(".gitignore present") if (ROOT / ".gitignore").exists() else fail("no .gitignore: keystores / local.properties / build output can be committed by accident")
+    ok("dependabot.yml present") if (ROOT / ".github/dependabot.yml").exists() else warn("no .github/dependabot.yml: action/Gradle versions will go stale")
+    ok("gradle/verification-metadata.xml present") if (ROOT / "gradle/verification-metadata.xml").exists() else warn("no gradle/verification-metadata.xml: Maven dependency checksums are not enforced")
+    wp = ROOT / "gradle/wrapper/gradle-wrapper.properties"
+    if wp.exists() and "distributionSha256Sum=" not in wp.read_text(): warn("gradle-wrapper.properties has no distributionSha256Sum")
+    tracked = [str(p.relative_to(ROOT)) for ext in ("*.jks", "*.keystore", "*.p12") for p in ROOT.rglob(ext)]
+    ok("no keystore files in the repo") if not tracked else fail(f"signing material in repo: {tracked}")
+    rel = (ROOT / "app/build.gradle.kts").read_text()
+    if 'getByName("debug")' in rel:
+        warn("release build falls back to the DEBUG key when no keystore env is set; fine locally, never publish such an APK (release.yml now fails closed)")
+
+
 def main():
     ci = summarize_workflows()
     audit_zero_dependency()
     check_compat(ci)
+    audit_hardening()
     head("RESULT")
     print(f"  {len(FAILS)} fail, {len(WARNS)} warn")
     sys.exit(1 if FAILS else 0)
