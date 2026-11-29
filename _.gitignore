@@ -1,0 +1,17 @@
+# build output / tooling
+.gradle/
+build/
+captures/
+.idea/
+*.iml
+local.properties
+.DS_Store
+audit.txt
+apk_report.md
+deps.txt
+# secrets: never commit signing material
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
