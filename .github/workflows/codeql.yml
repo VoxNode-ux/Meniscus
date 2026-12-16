@@ -1,0 +1,30 @@
+name: CodeQL
+# Replaces GitHub's "default setup". Default setup tries to auto-build the project with
+# `./gradlew clean` and fails on Android; build-mode "none" reads the source directly, no build needed.
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, Monday 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write   # upload results to the Security tab
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:java-kotlin"
