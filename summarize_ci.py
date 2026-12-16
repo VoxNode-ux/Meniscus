@@ -72,8 +72,7 @@ def summarize_workflows() -> dict:
                     gradle_versions[f"{f.name}"] = str(w["gradle-version"])
                 if "java-version" in w:
                     print(f"        java {w['java-version']} ({w.get('distribution', '?')})")
-            secrets = sorted(set(re.findall(r"secrets\.(\w+)", f.read_text())))
-            if secrets: print(f"  secrets used: {', '.join(secrets)}")
+            prints secret names parsed from YAML, not values
     return gradle_versions
 
 
