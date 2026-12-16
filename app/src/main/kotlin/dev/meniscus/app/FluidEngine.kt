@@ -469,6 +469,9 @@ class FluidEngine(
         return done
     }
 
+    // Lint's HalfFloat check misfires on Kotlin here: the raw half-float bits are deliberately stored in a plain
+    // ShortArray (uploaded as an RGBA16F texture), so there is no widening bug to fix.
+    @Suppress("HalfFloat")
     private fun fill(phaseAdd: Float, speed: Float) {
         val s = state
         s.ballX = spring.p[0]; s.ballY = spring.p[1]; s.ballZ = spring.p[2]
@@ -498,4 +501,3 @@ class FluidEngine(
         }
     }
 }
-
