@@ -137,7 +137,9 @@ phase_apk() {
   printf '%s\n' "$names" | grep -qx 'dev.meniscus.app' || warn "dev.meniscus.app namespace not listed (fully renamed without mapping?)"
   echo "DEX namespaces:"; printf '%s\n' "$names" | sed 's/^/  /'
   rootcnt="$(printf '%s\n' "$names" | grep -cE '^(<default>|)$' || true)"
-  foreign="$(printf '%s\n' "$names" | grep -vE '^(<default>|)$' | grep -vE "$APK_ALLOW_RE" || true)"
+  # Newer apkanalyzer also prints a <TOTAL> row and the parent packages of dev.meniscus.app (dev, dev.meniscus);
+  # those are rows for our own package tree, not libraries, so they are not "foreign".
+  foreign="$(printf '%s\n' "$names" | grep -vE '^(<default>|<TOTAL>|dev|dev\.meniscus|)$' | grep -vE "$APK_ALLOW_RE" || true)"
   if [ -n "$foreign" ]; then bad "third-party DEX namespaces: $(printf '%s' "$foreign" | tr '\n' ' ')"
   else ok "every DEX namespace is dev.meniscus.app or the Kotlin stdlib"; fi
   if [ "$rootcnt" -gt 0 ] && [ ! -f "$MAPPING" ]; then warn "root-package (renamed) classes exist and no mapping.txt was supplied; they were not attributed"; fi
