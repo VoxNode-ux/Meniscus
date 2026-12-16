@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v6
-        with: { gradle-version: "9.9.2", cache-provider: basic }
+        with: { gradle-version: "9.9.4", cache-provider: basic }
 
       - name: Unit tests gate the release
         run: gradle --console=plain :app:testDebugUnitTest
