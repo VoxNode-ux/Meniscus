@@ -45,7 +45,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -cores ${{ steps.size.outputs.cores }} -memory 4096
           # each line runs as its own command
           script: |
-            bash .github/scripts/wait-for-package-service.sh
+            bash scripts/wait-for-package-service.sh
             gradle --console=plain :app:connectedDebugAndroidTest
 
       - name: Require real test results (a run with 0 executed tests is a failure)
