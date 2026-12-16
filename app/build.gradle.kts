@@ -48,8 +48,6 @@ android {
         checkDependencies = true
         warningsAsErrors = false       // flip to true once the first clean baseline exists
         lintConfig = file("lint.xml")
-        htmlReport = true
-        sarifReport = true
     }
 
     testOptions {
