@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 
 class MeniscusTileService : TileService() {
 
@@ -14,13 +15,13 @@ class MeniscusTileService : TileService() {
     override fun onClick() {
         if (MeniscusService.instance == null) {
             // Accessibility service isn't running: send the user to enable it.
-            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (Build.VERSION.SDK_INT >= 34) {
-                // Android 14+ requires the PendingIntent overload.
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
             } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(intent)   // Android 11-13 (minSdk 30): the Intent overload is the only one
+                // Android 11-13 only offer the Intent overload, which Android 14+ rejects and lint flags as deprecated,
+                // so on these versions we point the user to the setting instead of launching it.
+                Toast.makeText(this, "Turn on Meniscus in Settings > Accessibility", Toast.LENGTH_LONG).show()
             }
             return
         }

@@ -1,6 +1,5 @@
 package dev.meniscus.app
 
-import android.util.Half
 import android.view.Choreographer
 import kotlin.math.PI
 import kotlin.math.abs
@@ -469,9 +468,6 @@ class FluidEngine(
         return done
     }
 
-    // Lint's HalfFloat check misfires on Kotlin here: the raw half-float bits are deliberately stored in a plain
-    // ShortArray (uploaded as an RGBA16F texture), so there is no widening bug to fix.
-    @Suppress("HalfFloat")
     private fun fill(phaseAdd: Float, speed: Float) {
         val s = state
         s.ballX = spring.p[0]; s.ballY = spring.p[1]; s.ballZ = spring.p[2]
@@ -481,18 +477,18 @@ class FluidEngine(
         s.mobX = mob.p[0]; s.mobY = mob.p[1]
         System.arraycopy(gyro.q, 0, s.quat, 0, 4)
         System.arraycopy(gyro.rotMat, 0, s.rotMat, 0, 9)
-        val one = Half.toHalf(1f)
+        val one = floatToHalf(1f)
         val w = waves
         if (w != null) {
             for (i in 0 until Fft32.N * Fft32.N) {
-                s.rip[4 * i] = Half.toHalf(w.h[i])
-                s.rip[4 * i + 1] = Half.toHalf(w.hx[i])
-                s.rip[4 * i + 2] = Half.toHalf(w.hy[i])
+                s.rip[4 * i] = floatToHalf(w.h[i])
+                s.rip[4 * i + 1] = floatToHalf(w.hx[i])
+                s.rip[4 * i + 2] = floatToHalf(w.hy[i])
                 s.rip[4 * i + 3] = one
             }
             s.ripVersion++
         } else if (ripNeedsClear) {         // flat ripple texture, written once per mode switch
-            val zero = Half.toHalf(0f)
+            val zero = floatToHalf(0f)
             for (i in 0 until Fft32.N * Fft32.N) {
                 s.rip[4 * i] = zero; s.rip[4 * i + 1] = zero; s.rip[4 * i + 2] = zero; s.rip[4 * i + 3] = one
             }
@@ -500,4 +496,35 @@ class FluidEngine(
             s.ripVersion++
         }
     }
+}
+
+/**
+ * Float -> IEEE 754 half-float bits (round to nearest even; handles zero, subnormals, overflow to infinity, NaN).
+ * Same result as android.util.Half.toHalf, written out so the ripple texture needs no platform API.
+ */
+private fun floatToHalf(f: Float): Short {
+    val x = f.toRawBits()
+    val sign = (x ushr 16) and 0x8000
+    val exp = (x ushr 23) and 0xFF
+    var man = x and 0x7FFFFF
+    if (exp == 0xFF) return (sign or 0x7C00 or (if (man != 0) 0x200 else 0)).toShort()   // Inf / NaN
+    val e = exp - 127 + 15
+    if (e >= 31) return (sign or 0x7C00).toShort()                                         // too big -> Inf
+    val h: Int
+    if (e <= 0) {                                                                           // subnormal half or zero
+        if (e < -10) return sign.toShort()
+        man = man or 0x800000
+        val shift = 14 - e
+        var r = man ushr shift
+        val rem = man and ((1 shl shift) - 1)
+        val half = 1 shl (shift - 1)
+        if (rem > half || (rem == half && (r and 1) == 1)) r++
+        h = r
+    } else {                                                                                // normal half
+        var r = (e shl 10) or (man ushr 13)
+        val rem = man and 0x1FFF
+        if (rem > 0x1000 || (rem == 0x1000 && (r and 1) == 1)) r++
+        h = r
+    }
+    return (sign or h).toShort()
 }
