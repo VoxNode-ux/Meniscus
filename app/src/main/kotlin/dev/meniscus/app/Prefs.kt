@@ -25,34 +25,34 @@ object Prefs {
     private const val K_CROP = "autocrop_enabled"
     private const val K_HUD = "hud_enabled"
 
-    private lateinit var sp: SharedPreferences
+    private lateinit var store: SharedPreferences
 
     fun init(context: Context) {
-        if (::sp.isInitialized) return
+        if (::store.isInitialized) return
         val app = context.applicationContext
-        sp = app.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        store = app.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         migrateLegacy(app)
         Telemetry.mode.set(renderMode)          // HUD/tile see the true mode from the first moment
     }
 
     /** The backing store, e.g. for registerOnSharedPreferenceChangeListener. */
-    fun sp(context: Context): SharedPreferences { init(context); return sp }
+    fun sp(context: Context): SharedPreferences { init(context); return store }
 
     private fun fromLegacyMode(m: Int) = when (m) { 0 -> RENDER_3D; 1 -> RENDER_2D; else -> RENDER_OFF }
 
     private fun migrateLegacy(app: Context) {
-        val e = sp.edit()
-        if (sp.contains(K_ANIM_LEGACY)) {
-            if (!sp.contains(K_MODE)) e.putInt(K_MODE, if (sp.getBoolean(K_ANIM_LEGACY, true)) RENDER_3D else RENDER_OFF)
+        val e = store.edit()
+        if (store.contains(K_ANIM_LEGACY)) {
+            if (!store.contains(K_MODE)) e.putInt(K_MODE, if (store.getBoolean(K_ANIM_LEGACY, true)) RENDER_3D else RENDER_OFF)
             e.remove(K_ANIM_LEGACY)
         }
         val old = app.getSharedPreferences(LEGACY_FILE, Context.MODE_PRIVATE)
         if (old.all.isNotEmpty()) {
-            if (old.contains("mode") && !sp.contains(K_MODE)) e.putInt(K_MODE, fromLegacyMode(old.getInt("mode", 0)))
-            if (old.contains("last_active_mode") && !sp.contains(K_LAST)) e.putInt(K_LAST, fromLegacyMode(old.getInt("last_active_mode", 0)))
-            if (old.contains("auto_crop") && !sp.contains(K_CROP)) e.putBoolean(K_CROP, old.getBoolean("auto_crop", true))
-            if (old.contains("hud") && !sp.contains(K_HUD)) e.putBoolean(K_HUD, old.getBoolean("hud", false))
-            if (old.contains("whitelist") && !sp.contains(K_ALLOWED)) e.putStringSet(K_ALLOWED, HashSet(old.getStringSet("whitelist", emptySet()) ?: emptySet()))
+            if (old.contains("mode") && !store.contains(K_MODE)) e.putInt(K_MODE, fromLegacyMode(old.getInt("mode", 0)))
+            if (old.contains("last_active_mode") && !store.contains(K_LAST)) e.putInt(K_LAST, fromLegacyMode(old.getInt("last_active_mode", 0)))
+            if (old.contains("auto_crop") && !store.contains(K_CROP)) e.putBoolean(K_CROP, old.getBoolean("auto_crop", true))
+            if (old.contains("hud") && !store.contains(K_HUD)) e.putBoolean(K_HUD, old.getBoolean("hud", false))
+            if (old.contains("whitelist") && !store.contains(K_ALLOWED)) e.putStringSet(K_ALLOWED, HashSet(old.getStringSet("whitelist", emptySet()) ?: emptySet()))
             old.edit().clear().apply()
         }
         e.apply()
@@ -62,20 +62,20 @@ object Prefs {
     fun getRenderMode(ctx: Context): Int { init(ctx); return renderMode }
     fun mode(ctx: Context): Int = getRenderMode(ctx)
     fun setMode(ctx: Context, m: Int) { init(ctx); renderMode = m }
-    fun lastActiveMode(ctx: Context): Int { init(ctx); return sp.getInt(K_LAST, RENDER_3D).coerceIn(RENDER_2D, RENDER_3D) }
-    fun autoCrop(ctx: Context): Boolean { init(ctx); return sp.getBoolean(K_CROP, true) }
-    fun setAutoCrop(ctx: Context, v: Boolean) { init(ctx); sp.edit().putBoolean(K_CROP, v).apply() }
-    fun hud(ctx: Context): Boolean { init(ctx); return sp.getBoolean(K_HUD, false) }
-    fun setHud(ctx: Context, v: Boolean) { init(ctx); sp.edit().putBoolean(K_HUD, v).apply() }
-    fun whitelist(ctx: Context): Set<String> { init(ctx); return HashSet(sp.getStringSet(K_ALLOWED, emptySet()) ?: emptySet()) }
-    fun setWhitelist(ctx: Context, s: Set<String>) { init(ctx); sp.edit().putStringSet(K_ALLOWED, HashSet(s)).apply() }
+    fun lastActiveMode(ctx: Context): Int { init(ctx); return store.getInt(K_LAST, RENDER_3D).coerceIn(RENDER_2D, RENDER_3D) }
+    fun autoCrop(ctx: Context): Boolean { init(ctx); return store.getBoolean(K_CROP, true) }
+    fun setAutoCrop(ctx: Context, v: Boolean) { init(ctx); store.edit().putBoolean(K_CROP, v).apply() }
+    fun hud(ctx: Context): Boolean { init(ctx); return store.getBoolean(K_HUD, false) }
+    fun setHud(ctx: Context, v: Boolean) { init(ctx); store.edit().putBoolean(K_HUD, v).apply() }
+    fun whitelist(ctx: Context): Set<String> { init(ctx); return HashSet(store.getStringSet(K_ALLOWED, emptySet()) ?: emptySet()) }
+    fun setWhitelist(ctx: Context, s: Set<String>) { init(ctx); store.edit().putStringSet(K_ALLOWED, HashSet(s)).apply() }
 
     /** 0 = Static OFF (zero-frame), 1 = 2D Spectral, 2 = 3D Volumetric (default). Remembers the last animated mode. */
     var renderMode: Int
-        get() = sp.getInt(K_MODE, RENDER_3D).coerceIn(RENDER_OFF, RENDER_3D)
+        get() = store.getInt(K_MODE, RENDER_3D).coerceIn(RENDER_OFF, RENDER_3D)
         set(v) {
             val m = v.coerceIn(RENDER_OFF, RENDER_3D)
-            val e = sp.edit().putInt(K_MODE, m)
+            val e = store.edit().putInt(K_MODE, m)
             if (m != RENDER_OFF) e.putInt(K_LAST, m)
             e.apply()
             Telemetry.mode.set(m)                  // every writer (tile, MainActivity, service) keeps telemetry current
@@ -83,12 +83,12 @@ object Prefs {
 
     /** Handle vertical centre as a 0..1 fraction of screen height. */
     var edgeYPortrait: Float
-        get() = sp.getFloat(K_EDGE_P, 0.5f)
-        set(v) { sp.edit().putFloat(K_EDGE_P, v.coerceIn(0f, 1f)).apply() }
+        get() = store.getFloat(K_EDGE_P, 0.5f)
+        set(v) { store.edit().putFloat(K_EDGE_P, v.coerceIn(0f, 1f)).apply() }
 
     var edgeYLandscape: Float
-        get() = sp.getFloat(K_EDGE_L, 0.5f)
-        set(v) { sp.edit().putFloat(K_EDGE_L, v.coerceIn(0f, 1f)).apply() }
+        get() = store.getFloat(K_EDGE_L, 0.5f)
+        set(v) { store.edit().putFloat(K_EDGE_L, v.coerceIn(0f, 1f)).apply() }
 
     fun edgeY(landscape: Boolean): Float = if (landscape) edgeYLandscape else edgeYPortrait
     fun setEdgeY(landscape: Boolean, v: Float) { if (landscape) edgeYLandscape = v else edgeYPortrait = v }
