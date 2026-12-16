@@ -2,6 +2,7 @@ package dev.meniscus.app
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -13,10 +14,14 @@ class MeniscusTileService : TileService() {
     override fun onClick() {
         if (MeniscusService.instance == null) {
             // Accessibility service isn't running: send the user to enable it.
-            val pi = PendingIntent.getActivity(
-                this, 0, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), PendingIntent.FLAG_IMMUTABLE
-            )
-            startActivityAndCollapse(pi)
+            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (Build.VERSION.SDK_INT >= 34) {
+                // Android 14+ requires the PendingIntent overload.
+                startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)   // Android 11-13 (minSdk 30): the Intent overload is the only one
+            }
             return
         }
         val cur = Prefs.mode(this)
