@@ -429,7 +429,7 @@ class FluidPhysicsTest {
             }
         }
         val sp = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(android.content.SharedPreferences::class.java), handler)
-        val fld = Prefs::class.java.getDeclaredField("sp")
+        val fld = Prefs::class.java.getDeclaredField("store")
         fld.isAccessible = true
         fld.set(Prefs, sp)
     }

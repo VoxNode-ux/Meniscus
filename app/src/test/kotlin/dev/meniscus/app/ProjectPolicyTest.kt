@@ -78,7 +78,7 @@ class ProjectPolicyTest {
     fun `every string resource referenced from xml exists`() {
         val defined = File(appDir, "src/main/res/values").walkTopDown().filter { it.extension == "xml" }
             .flatMap { Regex("""<string\s+name="(\w+)"""").findAll(it.readText()).map { m -> m.groupValues[1] } }.toSet()
-        val xmls = File(appDir, "src/main/res").walkTopDown().filter { it.extension == "xml" && it.parentFile.name != "values" }.toList() + manifestFile
+        val xmls = File(appDir, "src/main/res").walkTopDown().filter { it.extension == "xml" && it.parentFile?.name != "values" }.toList() + manifestFile
         for (f in xmls) for (m in Regex("""@string/(\w+)""").findAll(f.readText().replace(Regex("<!--[\\s\\S]*?-->"), "")))
             assertTrue(m.groupValues[1] in defined, "${f.name} references missing @string/${m.groupValues[1]}")
     }
